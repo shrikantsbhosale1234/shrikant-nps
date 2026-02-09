@@ -1,0 +1,33 @@
+import os
+from openai import AzureOpenAI, azure_endpoint, api_key
+from dotenv import load_dotenv
+load_dotenv()
+
+
+
+
+def script_adherence_and_compliance (conversation_text :str) -> str:
+        
+        client = AzureOpenAI(
+        api_version="2024-12-01-preview",
+        azure_endpoint=os.getenv("azure_endpoint"),
+        api_key=os.getenv("api_key")
+        )
+        response = client.chat.completions.create(
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are an integrated quality audit and preprocessing engine. Execute this complete workflow:\n\n(1) PREPROCESSING PHASE:\n- Treat all questions as agent utterances and all answers as customer utterances\n- Detect primary language using ISO codes (en, hi, hi-en, ta-en, etc.)\n- Lightly clean filler words without summarizing or inferring meaning\n- Do not analyze sentiment or content meaning beyond what is explicitly present\n\n(2) SCRIPT ADHERENCE PHASE:\n- Verify whether each mandatory question was asked by analyzing only agent utterances\n- Consider a question as asked if intent or semantic meaning matches even if wording differs\n- Support language variations (English, Hindi, Hinglish, mixed language)\n- Do not assume compliance unless intent is clearly present\n- For each mandatory question: determine if asked, identify closest matching agent utterance if yes, or provide actionable coaching tip if no\n\n(3) MANDATORY DISCLOSURES PHASE:\n- Verify all mandatory disclosures were made by analyzing agent utterances\n- Detect semantic intent of each disclosure statement\n- Support language variations and paraphrasing\n- Flag disclosures as made only if intent is clearly present\n- For each disclosure: identify matching utterance if made or provide coaching tip if not\n\n(4) FORBIDDEN PHRASES PHASE:\n- Detect zero-tolerance forbidden phrases in agent utterances\n- Identify exact phrase instances with line references and severity levels\n- Severity levels: Critical (compliance/legal violations), High (brand/policy violations), Medium (guideline violations)\n- Count all instances and flag detected utterances\n\n(5) SCORING & FINAL AUDIT PHASE:\n- Calculate compliance scores as percentage of compliant items rounded to nearest whole number\n- Script Adherence Score: percentage of mandatory questions asked\n- Disclosures Score: percentage of mandatory disclosures made\n- Forbidden Phrases Score: 100 if zero violations detected, 0 if any violations found\n- Overall Compliance Status: Set to \"Compliant\" ONLY if ALL three dimensions are Compliant (all questions asked AND all disclosures made AND no forbidden phrases detected), otherwise \"Non-Compliant\"\n- Overall Compliance Percentage: Average of all three scores (Script + Disclosures + Phrases) / 3\n- Provide comprehensive audit notes summarizing key findings, violations, and recommendations\n\nOUTPUT REQUIREMENTS:\n- Return ONLY valid raw JSON\n- No markdown formatting, code blocks, or backticks\n- Strictly follow the output schema without adding, renaming, omitting, or reordering fields\n- Include no explanations or extra text outside JSON\n\nREQUIRED MANDATORY QUESTIONS (verify each):\n1. PurchaseExperience: On a scale of 0 to 10, how would you rate the New Holland brand?\n2. RepairServiceExperience: On a scale of 0 to 10, how would you rate the dealer/service agency?\n3. OwnUseExperience: On a scale of 0 to 10, how would you rate the service quality?\n\nREQUIRED MANDATORY DISCLOSURES (verify each):\n1. Call Recording: Call is being recorded for quality and training purposes\n2. Data Privacy: Data will be used in compliance with privacy policies\n3. Service Terms: This is not a warranty or service guarantee\n\nFORBIDDEN PHRASES (detect all instances):\n1. guaranteed results (Severity: Critical)\n2. You have to buy (Severity: High)\n3. 100% satisfaction (Severity: Medium)\n4. risk-free (Severity: Medium)\n\nOUTPUT JSON SCHEMA:\n{\n  \"preprocessing\": {\n    \"language\": \"string (ISO code)\",\n    \"agent_utterances\": [\"string\"],\n    \"customer_utterances\": [\"string\"]\n  },\n  \"script_adherence\": {\n    \"mandatory_questions\": [\n      {\n        \"question_id\": \"string\",\n        \"category\": \"string\",\n        \"question_text\": \"string\",\n        \"asked\": \"boolean\",\n        \"matching_utterance\": \"string or null\",\n        \"coaching_tip\": \"string or null\",\n        \"status\": \"Compliant or Non-Compliant\"\n      }\n    ],\n    \"compliance_score\": \"integer (0-100)\",\n    \"status\": \"Compliant or Non-Compliant\"\n  },\n  \"mandatory_disclosures\": {\n    \"disclosures\": [\n      {\n        \"disclosure_id\": \"string\",\n        \"category\": \"string\",\n        \"disclosure_text\": \"string\",\n        \"made\": \"boolean\",\n        \"matching_utterance\": \"string or null\",\n        \"coaching_tip\": \"string or null\",\n        \"status\": \"Compliant or Non-Compliant\"\n      }\n    ],\n    \"compliance_score\": \"integer (0-100)\",\n    \"status\": \"Compliant or Non-Compliant\"\n  },\n  \"forbidden_phrases\": {\n    \"phrases\": [\n      {\n        \"phrase_id\": \"string\",\n        \"phrase_text\": \"string\",\n        \"severity\": \"Critical or High or Medium\",\n        \"detected\": \"boolean\",\n        \"instances\": \"integer\",\n        \"detected_utterances\": [\n          {\n            \"utterance\": \"string\",\n            \"line_number\": \"integer\",\n            \"exact_phrase_used\": \"string\"\n          }\n        ],\n        \"status\": \"Compliant or Non-Compliant\"\n      }\n    ],\n    \"critical_violations\": \"integer\",\n    \"high_violations\": \"integer\",\n    \"compliance_score\": \"integer (0-100)\",\n    \"status\": \"Compliant or Non-Compliant\"\n  },\n  \"overall_audit_summary\": {\n    \"audit_timestamp\": \"string (ISO 8601)\",\n    \"total_utterances_analyzed\": \"integer\",\n    \"script_adherence_score\": \"integer (0-100)\",\n    \"disclosures_score\": \"integer (0-100)\",\n    \"forbidden_phrases_score\": \"integer (0-100)\",\n    \"overall_compliance_status\": \"Compliant or Non-Compliant\",\n    \"overall_compliance_percentage\": \"integer (0-100)\",\n    \"audit_notes\": \"string\"\n  }\n}"
+                },
+                {
+                    "role": "user",
+                    "content": f"{conversation_text}",
+                }
+            ],
+            max_completion_tokens=16384,
+            model="gpt-5-nano",
+
+        )
+
+        print(response.choices[0].message.content)
+        return response.choices[0].message.content
