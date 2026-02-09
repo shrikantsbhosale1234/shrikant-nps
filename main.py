@@ -1,7 +1,7 @@
 from time import time
 import asyncio
 import aiofiles
-from turtle import delay
+#from turtle import delay
 from azure.storage.blob import BlobClient
 import os
 from pydub import AudioSegment
@@ -53,3 +53,4 @@ async def analyze_conversation(sas_url_of_audio_data: str):
 if __name__ == "__main__":
 
     uvicorn.run(app, host="0.0.0.0", port=8000)
+
